@@ -2,6 +2,7 @@ import { rmSync, mkdirSync, cpSync, existsSync } from 'node:fs';
 import { green, dim } from '@manicjs/tui';
 import type { ManicProvider, BuildContext } from '../types';
 import { agentMiddleware } from '../middleware';
+import { writeJsonIfMissing } from '../config-files';
 
 /**
  * Configuration options for Vercel deployment
@@ -72,8 +73,6 @@ export function vercel(options: VercelOptions = {}): ManicProvider {
         }
       }
 
-      const docsPath = '/docs';
-
       const vConfig = {
         version: 3,
         routes: [
@@ -125,18 +124,13 @@ export function vercel(options: VercelOptions = {}): ManicProvider {
             .replace('/index.ts', '')
             .replace('index.ts', 'root');
 
-          const safeName = name.replace(/-/g, '_');
+          const safeName = name.replaceAll('-', '_');
           apiImports.push(`import api_${safeName} from "./api/${name}.js";`);
           const routePath = name === 'root' ? '/' : `/${name}`;
           apiMounts.push(`apiApp.route("${routePath}", api_${safeName});`);
           apiRoutes.push(routePath);
         }
       }
-
-      // Detect if apiDocs plugin is configured
-      const hasApiDocs = ctx.config.plugins?.some(
-        p => p.name === '@manicjs/api-docs'
-      );
 
       const serverCode = `import { Hono } from "hono";
 ${apiImports.join('\n')}
@@ -195,13 +189,12 @@ ${runtime === 'edge' ? 'export default (req, ctx) => app.fetch(req, { vercel: ct
       );
 
       // Create vercel.json if it doesn't exist (for GitHub integration)
-      if (!existsSync('vercel.json')) {
-        const vercelJson = {
-          buildCommand: 'bun run build',
-          installCommand: 'bun install',
-          framework: null,
-        };
-        await Bun.write('vercel.json', JSON.stringify(vercelJson, null, 2));
+      const createdVercelJson = await writeJsonIfMissing('vercel.json', {
+        buildCommand: 'bun run build',
+        installCommand: 'bun install',
+        framework: null,
+      });
+      if (createdVercelJson) {
         console.log(
           dim(
             '\n  Created vercel.json - commit this to your repo for GitHub integration'

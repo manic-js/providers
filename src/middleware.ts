@@ -31,9 +31,8 @@ export function agentMiddleware(ctx: BuildContext): string {
 
   const linkHeaderValue = linkHeaders.join(', ');
 
-  const mcpBlock = !hasMcp
-    ? ''
-    : `
+  const mcpBlock = hasMcp
+    ? `
 // ── MCP Streamable HTTP server ────────────────────────────────────────────────
 const _mcpSessions = new Map();
 const _mcpTools = [
@@ -115,7 +114,8 @@ async function _handleMcp(req) {
   }
   return new Response(JSON.stringify(responses.length===1?responses[0]:responses), { headers:{...resHeaders,'content-type':'application/json'} });
 }
-`;
+`
+    : '';
 
   return `
 ${mcpBlock}
